@@ -1504,8 +1504,7 @@ const DataGrid: React.ForwardRefRenderFunction<DataGridRef, DataGridProps> = (p,
                 return;
             }
 
-            let dragMime: string | undefined;
-            let dragData: string | undefined;
+            const dragEntries: Array<[string, string]> = [];
 
             const args = getMouseArgsForPosition(canvas, event.clientX, event.clientY);
 
@@ -1515,8 +1514,7 @@ const DataGrid: React.ForwardRefRenderFunction<DataGridRef, DataGridProps> = (p,
             }
 
             const setData = (mime: string, payload: string) => {
-                dragMime = mime;
-                dragData = payload;
+                dragEntries.push([mime, payload]);
             };
 
             let dragImage: Element | undefined;
@@ -1537,8 +1535,10 @@ const DataGrid: React.ForwardRefRenderFunction<DataGridRef, DataGridProps> = (p,
                 preventDefault: () => (prevented = true),
                 defaultPrevented: () => prevented,
             });
-            if (!prevented && dragMime !== undefined && dragData !== undefined && event.dataTransfer !== null) {
-                event.dataTransfer.setData(dragMime, dragData);
+            if (!prevented && dragEntries.length > 0 && event.dataTransfer !== null) {
+                for (const [mime, payload] of dragEntries) {
+                    event.dataTransfer.setData(mime, payload);
+                }
                 event.dataTransfer.effectAllowed = "copyLink";
 
                 if (dragImage !== undefined && dragImageX !== undefined && dragImageY !== undefined) {
