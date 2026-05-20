@@ -60,10 +60,18 @@ function drawMarkerRowCell(
 ) {
     const { ctx, rect, hoverAmount, theme } = args;
     const { x, y, width, height } = rect;
+    // Solid accent fill goes UNDER the checkbox/number so the checkmark stays visible.
+    if (highlighted && markerKind !== "checkbox" && markerKind !== "checkbox-visible") {
+        ctx.fillStyle = theme.accentColor;
+        ctx.fillRect(x, y, width, height);
+    }
     const checkedboxAlpha = checked ? 1 : markerKind === "checkbox-visible" ? 0.6 + 0.4 * hoverAmount : hoverAmount;
     if (markerKind !== "number" && checkedboxAlpha > 0) {
         ctx.globalAlpha = checkedboxAlpha;
-        const offsetAmount = 7 * (checked ? hoverAmount : 1);
+        // Always reserve the handle space when drawHandle is true so the
+        // checkbox sits at the same x regardless of checked/hover state.
+        // Otherwise checked rows visually shift left vs unchecked ones.
+        const offsetAmount = drawHandle ? 7 : 0;
         drawCheckbox(
             ctx,
             theme,
@@ -93,15 +101,6 @@ function drawMarkerRowCell(
             ctx.beginPath();
         }
         ctx.globalAlpha = 1;
-    }
-    // When the row is selected, fill the marker cell with solid accent color
-    // to match column header behavior (which uses accentColor bg when selected).
-    // Without this, the cell only gets accentLight (semi-transparent) from the
-    // rendering pipeline, making white textHeaderSelected text look washed out.
-    // Only apply for number/both markers — checkbox markers draw their own fill.
-    if (highlighted && markerKind !== "checkbox" && markerKind !== "checkbox-visible") {
-        ctx.fillStyle = theme.accentColor;
-        ctx.fillRect(x, y, width, height);
     }
     if (markerKind === "number" || (markerKind === "both" && !checked)) {
         const text = formatLabel !== undefined ? formatLabel(index) : index.toString();
