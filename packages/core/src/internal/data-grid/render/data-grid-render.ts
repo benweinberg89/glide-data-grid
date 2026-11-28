@@ -155,6 +155,7 @@ export function drawGrid(arg: DrawGridArg, lastArg: DrawGridArg | undefined) {
         hoverInfo,
         spriteManager,
         maxScaleFactor,
+        renderScale,
         hasAppendRow,
         touchMode,
         enqueue,
@@ -169,7 +170,7 @@ export function drawGrid(arg: DrawGridArg, lastArg: DrawGridArg | undefined) {
         mergedSelectionRing,
     } = arg;
     if (width === 0 || height === 0) return;
-    const dpr = Math.min(maxScaleFactor, Math.ceil(window.devicePixelRatio ?? 1));
+    const dpr = Math.min(maxScaleFactor, Math.ceil((window.devicePixelRatio ?? 1) * renderScale));
 
     // Disable double-buffering when bgCell is translucent to avoid alpha doubling
     // from buffer-to-canvas compositing

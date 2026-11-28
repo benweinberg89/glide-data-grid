@@ -196,3 +196,31 @@ describe("editorInPortalSpace", () => {
         expect(last?.isFillHandle).toBe(true);
     });
 });
+
+describe("renderScale", () => {
+    beforeEach(() => {
+        standardBeforeEach();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        standardAfterEach();
+    });
+
+    test("draws as many pixels as a scaled grid covers on screen", async () => {
+        vi.useFakeTimers();
+        render(<EventedDataEditor {...basicProps} experimental={{ renderScale: 2 }} />);
+        prep();
+        const canvas = screen.getByTestId("data-grid-canvas") as HTMLCanvasElement;
+        expect(canvas.width).toBe(2000);
+        expect(canvas.style.width).toBe("1000px");
+    });
+
+    test("draws at the device's own ratio without it", async () => {
+        vi.useFakeTimers();
+        render(<EventedDataEditor {...basicProps} />);
+        prep();
+        const canvas = screen.getByTestId("data-grid-canvas") as HTMLCanvasElement;
+        expect(canvas.width).toBe(1000);
+    });
+});

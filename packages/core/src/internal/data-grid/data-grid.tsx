@@ -300,6 +300,10 @@ export interface DataGridProps {
                * with it when the ancestor pans or zooms. The portal must be a positioned element
                * under the same scale as the grid. */
               readonly editorInPortalSpace?: boolean;
+              /** Multiplies the device pixel ratio the grid draws at. Use it when the grid sits inside
+               * a scaled ancestor, such as a zoomable canvas, and pass the ancestor's scale: the grid
+               * then draws as many pixels as it covers on screen, and stays sharp zoomed in. */
+              readonly renderScale?: number;
               /** When true, multi-rect selections are rendered with a single merged contour
                * instead of per-rect rings. Prevents alpha stacking on overlapping ranges and
                * strokes only the outer boundary of the union. */
@@ -875,6 +879,7 @@ const DataGrid: React.ForwardRefRenderFunction<DataGridRef, DataGridProps> = (p,
             hasAppendRow,
             overrideCursor,
             maxScaleFactor: maxDPR,
+            renderScale: experimental?.renderScale ?? 1,
             freezeTrailingRows,
             rows,
             drawFocus: drawFocusRing,
@@ -949,6 +954,7 @@ const DataGrid: React.ForwardRefRenderFunction<DataGridRef, DataGridProps> = (p,
         rows,
         drawFocusRing,
         maxDPR,
+        experimental?.renderScale,
         getCellContent,
         getGroupDetails,
         getRowThemeOverride,

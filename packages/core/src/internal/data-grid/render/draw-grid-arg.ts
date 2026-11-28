@@ -73,6 +73,8 @@ export interface DrawGridArg {
     readonly hoverInfo: HoverInfo | undefined;
     readonly spriteManager: SpriteManager;
     readonly maxScaleFactor: number;
+    /** Multiplies the device pixel ratio, for a grid drawn inside a scaled ancestor. */
+    readonly renderScale: number;
     readonly touchMode: boolean;
     readonly renderStrategy: "single-buffer" | "double-buffer" | "direct";
     readonly enqueue: EnqueueCallback;

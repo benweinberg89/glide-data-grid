@@ -250,7 +250,8 @@ export function computeCanBlit(current: DrawGridArg, last: DrawGridArg | undefin
         current.dragAndDropState !== last.dragAndDropState ||
         current.prelightCells !== last.prelightCells ||
         current.touchMode !== last.touchMode ||
-        current.maxScaleFactor !== last.maxScaleFactor
+        current.maxScaleFactor !== last.maxScaleFactor ||
+        current.renderScale !== last.renderScale
     ) {
         return false;
     }
