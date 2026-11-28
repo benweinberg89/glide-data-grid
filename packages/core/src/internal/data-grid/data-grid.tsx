@@ -293,6 +293,13 @@ export interface DataGridProps {
                * portaled elements matching that CSS selector (e.g. dropdown menus rendered
                * outside the overlay DOM tree). */
               readonly closeEditorOnScroll?: boolean | { readonly ignoreSelector?: string };
+              /** When true, the cell editor is laid out in the coordinate space of the portal
+               * (`portalElementRef`) rather than the viewport. Use it when the grid and the
+               * portal sit inside a scaled ancestor, such as a zoomable canvas: the editor is then
+               * scaled with the grid, so it is drawn at the cell's own size at any zoom and moves
+               * with it when the ancestor pans or zooms. The portal must be a positioned element
+               * under the same scale as the grid. */
+              readonly editorInPortalSpace?: boolean;
               /** When true, multi-rect selections are rendered with a single merged contour
                * instead of per-rect rings. Prevents alpha stacking on overlapping ranges and
                * strokes only the outer boundary of the union. */

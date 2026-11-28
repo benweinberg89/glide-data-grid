@@ -21,6 +21,7 @@ import type { CellActivatedEventArgs } from "../data-grid/event-args.js";
 import { DataGridOverlayEditorStyle } from "./data-grid-overlay-editor-style.js";
 import type { OverlayImageEditorProps } from "./private/image-overlay-editor.js";
 import { useStayOnScreen } from "./use-stay-on-screen.js";
+import type { Edges } from "./portal-space.js";
 
 type ImageEditorType = React.ComponentType<OverlayImageEditorProps>;
 
@@ -51,9 +52,12 @@ interface DataGridOverlayEditorProps {
     readonly customEventTarget?: HTMLElement | Window | Document;
     readonly canvasLeft?: number;
     readonly canvasRight?: number;
-    readonly gridBounds?: DOMRect;
+    readonly gridBounds?: Edges;
     readonly headerHeight?: number;
     readonly frozenColumnRight?: number;
+    /** Every position above is already in the portal's own space (see `portal-space.ts`), so the
+     * viewport-based stay-on-screen nudge would push it by the wrong amount. */
+    readonly inPortalSpace?: boolean;
 }
 
 const DataGridOverlayEditor: React.FunctionComponent<DataGridOverlayEditorProps> = p => {
@@ -83,6 +87,7 @@ const DataGridOverlayEditor: React.FunctionComponent<DataGridOverlayEditorProps>
         gridBounds,
         headerHeight = 0,
         frozenColumnRight,
+        inPortalSpace = false,
     } = p;
 
     const [tempValue, setTempValueRaw] = React.useState<GridCell | undefined>(forceEditMode ? content : undefined);
@@ -265,7 +270,7 @@ const DataGridOverlayEditor: React.FunctionComponent<DataGridOverlayEditorProps>
 
     // When scroll-anchoring is active or the editor is horizontally flipped,
     // skip the stay-on-screen translateX which would fight with the positioning.
-    if (gridBounds === undefined && !flippedX) {
+    if (gridBounds === undefined && !flippedX && !inPortalSpace) {
         styleOverride = { ...styleOverride, ...stayOnScreenStyle };
     }
 

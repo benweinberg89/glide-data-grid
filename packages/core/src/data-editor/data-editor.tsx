@@ -86,6 +86,13 @@ import { useRowGroupingInner, type RowGroupingOptions } from "./row-grouping.js"
 import { useRowGrouping } from "./row-grouping-api.js";
 import { useInitialScrollOffset } from "./use-initial-scroll-offset.js";
 import type { VisibleRegion } from "./visible-region.js";
+import {
+    edgesToPortal,
+    measurePortalSpace,
+    rectToPortal,
+    xToPortal,
+    type Edges,
+} from "../internal/data-grid-overlay-editor/portal-space.js";
 
 const DataGridOverlayEditor = React.lazy(
     async () => await import("../internal/data-grid-overlay-editor/data-grid-overlay-editor.js")
@@ -1215,6 +1222,7 @@ const DataEditorImpl: React.ForwardRefRenderFunction<DataEditorRef, DataEditorPr
     const editorFlipHorizontal = experimental?.editorFlipHorizontal ?? false;
     const mergedSelectionRing = experimental?.mergedSelectionRing ?? false;
     const mergedSelectionCopyMode = experimental?.mergedSelectionCopyMode ?? "enclosing-rect";
+    const editorInPortalSpace = experimental?.editorInPortalSpace ?? false;
     const closeEditorOnScrollRaw = experimental?.closeEditorOnScroll;
     const closeEditorOnScroll = closeEditorOnScrollRaw !== undefined && closeEditorOnScrollRaw !== false;
     const closeEditorOnScrollIgnore = typeof closeEditorOnScrollRaw === "object" ? closeEditorOnScrollRaw.ignoreSelector : undefined;
@@ -1295,8 +1303,12 @@ const DataEditorImpl: React.ForwardRefRenderFunction<DataEditorRef, DataEditorPr
                     if (el !== null) {
                         const bloomX = editorBloom?.[0] ?? 1;
                         const bloomY = editorBloom?.[1] ?? 1;
-                        el.style.left = `${newBounds.x - bloomX}px`;
-                        el.style.top = `${newBounds.y - bloomY}px`;
+                        const space = editorInPortalSpace
+                            ? measurePortalSpace(portalElementRef?.current, canvasRef.current)
+                            : undefined;
+                        const at = space === undefined ? newBounds : rectToPortal(space, newBounds);
+                        el.style.left = `${at.x - bloomX}px`;
+                        el.style.top = `${at.y - bloomY}px`;
                     }
                 }
             }
@@ -1307,7 +1319,7 @@ const DataEditorImpl: React.ForwardRefRenderFunction<DataEditorRef, DataEditorPr
             active = false;
             cancelAnimationFrame(rafId);
         };
-    }, [editorAnchorToCell, overlay === undefined, overlayID, editorBloom]);
+    }, [editorAnchorToCell, overlay === undefined, overlayID, editorBloom, editorInPortalSpace, portalElementRef]);
 
     // Close the editor on page/container scroll (external to the grid).
     // Uses capture phase to detect scroll on any ancestor element.
@@ -4516,6 +4528,52 @@ const DataEditorImpl: React.ForwardRefRenderFunction<DataEditorRef, DataEditorPr
         return makeCSSStyle(mergedTheme);
     }, [mergedTheme]);
 
+    // Where the editor sits, in viewport pixels, or in the portal's own pixels when it is laid out in
+    // the portal's space (`editorInPortalSpace`), where every value is mapped the same way.
+    let overlayPlacement: {
+        target: Rectangle;
+        canvasLeft: number | undefined;
+        canvasRight: number | undefined;
+        gridBounds: Edges | undefined;
+        frozenColumnRight: number | undefined;
+        inPortalSpace: boolean;
+    } | undefined;
+    if (overlay !== undefined) {
+        const canvasBounds = canvasRef.current?.getBoundingClientRect();
+        const frozenColumnRight = (() => {
+            if (!editorAnchorToCell || freezeColumns <= 0) return undefined;
+            const lastFrozenCol = freezeColumns + rowMarkerOffset - 1;
+            const frozenBounds = gridRef.current?.getBounds(lastFrozenCol, overlay.cell[1]);
+            if (frozenBounds === undefined) return undefined;
+            return frozenBounds.x + frozenBounds.width;
+        })();
+        const space = editorInPortalSpace
+            ? measurePortalSpace(portalElementRef?.current, canvasRef.current)
+            : undefined;
+        const canvasLeft = editorFlipHorizontal ? canvasBounds?.left ?? 0 : undefined;
+        const canvasRight = editorFlipHorizontal ? canvasBounds?.right ?? 0 : undefined;
+        const gridBounds = editorAnchorToCell ? canvasBounds : undefined;
+        overlayPlacement =
+            space === undefined
+                ? {
+                      target: overlay.target,
+                      canvasLeft,
+                      canvasRight,
+                      gridBounds,
+                      frozenColumnRight,
+                      inPortalSpace: false,
+                  }
+                : {
+                      target: rectToPortal(space, overlay.target),
+                      canvasLeft: canvasLeft === undefined ? undefined : xToPortal(space, canvasLeft),
+                      canvasRight: canvasRight === undefined ? undefined : xToPortal(space, canvasRight),
+                      gridBounds: gridBounds === undefined ? undefined : edgesToPortal(space, gridBounds),
+                      frozenColumnRight:
+                          frozenColumnRight === undefined ? undefined : xToPortal(space, frozenColumnRight),
+                      inPortalSpace: true,
+                  };
+    }
+
     return (
         <ThemeContext.Provider value={mergedTheme}>
             <DataEditorContainer
@@ -4619,6 +4677,7 @@ const DataEditorImpl: React.ForwardRefRenderFunction<DataEditorRef, DataEditorPr
                     <React.Suspense fallback={null}>
                         <DataGridOverlayEditor
                             {...overlay}
+                            {...overlayPlacement}
                             validateCell={validateCell}
                             bloom={editorBloom}
                             id={overlayID}
@@ -4631,17 +4690,7 @@ const DataEditorImpl: React.ForwardRefRenderFunction<DataEditorRef, DataEditorPr
                             markdownDivCreateNode={markdownDivCreateNode}
                             isOutsideClick={isOutsideClick}
                             customEventTarget={experimental?.eventTarget}
-                            canvasLeft={editorFlipHorizontal ? canvasRef.current?.getBoundingClientRect().left ?? 0 : undefined}
-                            canvasRight={editorFlipHorizontal ? canvasRef.current?.getBoundingClientRect().right ?? 0 : undefined}
-                            gridBounds={editorAnchorToCell ? canvasRef.current?.getBoundingClientRect() : undefined}
                             headerHeight={editorAnchorToCell ? totalHeaderHeight : undefined}
-                            frozenColumnRight={(() => {
-                                if (!editorAnchorToCell || freezeColumns <= 0) return undefined;
-                                const lastFrozenCol = freezeColumns + rowMarkerOffset - 1;
-                                const frozenBounds = gridRef.current?.getBounds(lastFrozenCol, overlay.cell[1]);
-                                if (frozenBounds === undefined) return undefined;
-                                return frozenBounds.x + frozenBounds.width;
-                            })()}
                         />
                     </React.Suspense>
                 )}
