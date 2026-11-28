@@ -1,12 +1,13 @@
 /* eslint-disable sonarjs/no-duplicate-string */
 import * as React from "react";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, fireEvent } from "@testing-library/react";
 import { vi, expect, describe, test, beforeEach, afterEach } from "vitest";
 import {
     edgesToPortal,
     measurePortalSpace,
     rectToPortal,
 } from "../src/internal/data-grid-overlay-editor/portal-space.js";
+import type { DataEditorProps } from "../src/index.js";
 import { EventedDataEditor, basicProps, prep, sendClick, standardBeforeEach, standardAfterEach } from "./test-utils.js";
 
 function rectAt(x: number, y: number, width: number, height: number): DOMRect {
@@ -106,14 +107,19 @@ describe("editorInPortalSpace", () => {
 
     // The grid is drawn at twice its size by a scaled ancestor, and the portal sits at the grid's
     // top-left corner under the same scale.
-    function scaledGrid(experimental: { editorInPortalSpace?: boolean }) {
+    function scaledGrid(experimental: { editorInPortalSpace?: boolean }, extra: Partial<DataEditorProps> = {}) {
         const scale = 2;
         const origin = { x: 100, y: 50 };
         const PortalHost: React.FC = () => {
             const portal = React.useRef<HTMLDivElement>(null);
             return (
                 <>
-                    <EventedDataEditor {...basicProps} portalElementRef={portal} experimental={experimental} />
+                    <EventedDataEditor
+                        {...basicProps}
+                        {...extra}
+                        portalElementRef={portal}
+                        experimental={experimental}
+                    />
                     <div ref={portal} data-testid="portal" style={{ position: "relative" }} />
                 </>
             );
@@ -145,7 +151,12 @@ describe("editorInPortalSpace", () => {
         expect(overlay).not.toBeNull();
         expect(screen.getByTestId("portal").contains(overlay)).toBe(true);
         // One bloom pixel either side, in the portal's pixels, never the viewport's.
-        expect(placement(overlay)).toEqual({ x: CELL.x - 1, y: CELL.y - 1, width: CELL.width + 2, height: CELL.height + 2 });
+        expect(placement(overlay)).toEqual({
+            x: CELL.x - 1,
+            y: CELL.y - 1,
+            width: CELL.width + 2,
+            height: CELL.height + 2,
+        });
     });
 
     test("without it, the editor is placed in viewport pixels as before", async () => {
@@ -165,5 +176,23 @@ describe("editorInPortalSpace", () => {
             width: CELL.width * scale + 2,
             height: CELL.height * scale + 2,
         });
+    });
+
+    test("finds a scaled grid's fill handle across its whole drawn size", async () => {
+        vi.useFakeTimers();
+        const hovered = vi.fn();
+        const { canvas, scale, origin } = scaledGrid({}, { fillHandle: true, onItemHovered: hovered });
+        prep();
+        const x = origin.x + (CELL.x + CELL.width / 2) * scale;
+        const y = origin.y + (CELL.y + CELL.height / 2) * scale;
+        sendClick(canvas, { clientX: x, clientY: y });
+        // The handle is drawn 1.5 to 5.5 grid pixels in from the cell's corner, so 3 to 11 viewport
+        // pixels at twice the size: a point 10 pixels in is on it.
+        const right = origin.x + (CELL.x + CELL.width) * scale;
+        const bottom = origin.y + (CELL.y + CELL.height) * scale;
+        fireEvent.pointerMove(canvas, { clientX: right - 10, clientY: bottom - 10 });
+        const last = hovered.mock.calls.at(-1)?.[0];
+        expect(last?.kind).toBe("cell");
+        expect(last?.isFillHandle).toBe(true);
     });
 });

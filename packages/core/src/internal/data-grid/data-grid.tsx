@@ -723,14 +723,18 @@ const DataGrid: React.ForwardRefRenderFunction<DataGridRef, DataGridProps> = (p,
 
                     if (fillBounds !== undefined) {
                         // Handle center sits exactly on the bottom-right corner of the cell.
-                        // Offset by half pixel to align with grid lines.
-                        const centerX = fillBounds.x + fillBounds.width + fill.offsetX - half + 0.5;
-                        const centerY = fillBounds.y + fillBounds.height + fill.offsetY - half + 0.5;
+                        // Offset by half pixel to align with grid lines. `fillBounds` is in
+                        // viewport pixels, so the handle's own offsets are scaled into them too,
+                        // or a scaled grid's handle is missed on its far half.
+                        const centerX =
+                            fillBounds.x + fillBounds.width + (fill.offsetX - half + 0.5) * scale;
+                        const centerY =
+                            fillBounds.y + fillBounds.height + (fill.offsetY - half + 0.5) * scale;
 
-                        // Check if posX and posY are within fillHandleClickSize from handleLogicalCenter
-                        isFillHandle =
-                            Math.abs(centerX - posX) < fillHandleClickSize &&
-                            Math.abs(centerY - posY) < fillHandleClickSize;
+                        // Check if posX and posY are within fillHandleClickSize from handleLogicalCenter,
+                        // never less than the unscaled size, so a shrunken handle can still be pressed.
+                        const reach = fillHandleClickSize * Math.max(1, scale);
+                        isFillHandle = Math.abs(centerX - posX) < reach && Math.abs(centerY - posY) < reach;
                     }
                 }
 
